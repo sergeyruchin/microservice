@@ -1,0 +1,222 @@
+docker rm -f userapp_db
+docker run --name userapp_db \
+  -e POSTGRES_USER=admin \
+  -e POSTGRES_PASSWORD=123qwe \
+  -p 5433:5432 \
+  -d postgres:15
+
+  Затем в application.yml измените URL:
+
+  url: jdbc:postgresql://localhost:5433/postgres
+
+  И проверьте:
+
+  psql -h localhost -p 5433 -U admin -d postgres
+
+
+  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==  //==
+
+
+
+  Переменные окружения DATABASE_URL, DATABASE_USERNAME, DATABASE_PASSWORD, DATABASE_NAME — это обычные переменные окружения операционной системы (environment variables). Spring Boot при запуске читает их из окружения процесса и подставляет в ${...} в application.yml.
+  Откуда они берутся
+
+  Spring Boot ищет значения в нескольких источниках (в порядке приоритета, от высшего к низшему):
+
+      Аргументы командной строки — --DATABASE_URL=...
+
+      Java System properties — -DDATABASE_URL=...
+
+      Переменные окружения ОС — то, что задано через export в shell, в .env-файле, в Docker, в Kubernetes и т.д.
+
+      application.yml / application.properties — значение после двоеточия в ${VAR:default}
+
+  Если переменная окружения DATABASE_URL не задана — Spring Boot берёт значение по умолчанию после двоеточия (localhost:5432). Если задана — используется она.
+  Как задать переменную окружения
+
+  В текущем shell (временно, до закрытия терминала):
+  bash
+
+  export DATABASE_URL=localhost:5433
+  export DATABASE_USERNAME=admin
+  export DATABASE_PASSWORD=123qwe
+  export DATABASE_NAME=postgres
+
+  # затем запустить приложение из этого же терминала
+
+  В IDEA (Run Configuration):
+
+      Откройте Run → Edit Configurations
+
+      Выберите конфигурацию TestApplication
+
+      В поле Environment variables добавьте:
+      text
+
+      DATABASE_URL=localhost:5433;DATABASE_USERNAME=admin;DATABASE_PASSWORD=123qwe
+
+      Нажмите OK и запустите приложение
+
+  В Docker Compose / Dockerfile:
+  yaml
+
+  environment:
+    - DATABASE_URL=localhost:5433
+    - DATABASE_USERNAME=admin
+    - DATABASE_PASSWORD=123qwe
+
+  В Kubernetes:
+  yaml
+
+  env:
+    - name: DATABASE_URL
+      value: "localhost:5433"
+
+  Проверить, какие переменные сейчас заданы
+
+  В терминале:
+  bash
+
+  echo $DATABASE_URL
+  echo $DATABASE_USERNAME
+
+  Если вывод пустой — переменная не задана, Spring Boot использует значение по умолчанию из YAML. Если в IDEA вы не настраивали Environment variables — там тоже пусто.
+  Почему это важно в вашем случае
+
+  Вы запускаете приложение из IDEA (судя по логам started by sergey in /home/sergey/...). В IDEA переменные окружения по умолчанию не заданы, поэтому Spring Boot берёт значения по умолчанию из application.yml. Сейчас там localhost:5432 (занятый порт системного PostgreSQL), поэтому подключение идёт не к контейнеру.
+  Что вам нужно сделать
+
+  Самый простой путь — не заморачиваться с переменными окружения, а просто изменить YAML:
+  yaml
+
+  url: jdbc:postgresql://localhost:5433/postgres
+
+  Без ${...} вообще. Тогда всегда будет порт 5433, независимо от окружения. Для учебного проекта это самый наглядный и предсказуемый вариант.
+
+  Если хотите оставить переменные — замените значение по умолчанию на 5433:
+  yaml
+
+  url: jdbc:postgresql://${DATABASE_URL:localhost:5433}/${DATABASE_NAME:postgres}
+
+  Резюме
+  Источник	Пример	Когда используется
+  Переменная окружения ОС	export DATABASE_URL=localhost:5433	Если задана — приоритет выше YAML
+  IDEA Run Configuration	Environment variables в конфигурации запуска	Если задана — приоритет выше YAML
+  Значение по умолчанию в YAML	${DATABASE_URL:localhost:5432}	Если переменная не задана
+
+  В вашем случае переменные не заданы, поэтому используется значение по умолчанию localhost:5432. Измените его на localhost:5433 — и подключение пойдёт к контейнеру.
+
+
+
+//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==
+
+
+Подключите ваш pgAdmin к контейнеру PostgreSQL, заполнив следующие параметры:
+Параметры подключения
+Поле	Значение
+Host name/address	localhost
+Port	5433
+Maintenance database	postgres
+Username	admin
+Password	123qwe
+Шаги выполнения
+
+    Откройте pgAdmin (у вас уже есть http://127.0.0.1:5050/browser/).
+
+    На правой панели Servers щёлкните правой кнопкой мыши → Register → Server.
+
+    На вкладке General введите любое имя, например userapp_db.
+
+    На вкладке Connection заполните данные согласно таблице выше.
+
+    Нажмите Save.
+
+Почему именно localhost:5433
+
+Ваш контейнер запущен с параметром -p 5433:5432, что означает: порт 5432 внутри контейнера сопоставлен с портом 5433 на хост-машине. pgAdmin работает на вашей хост-машине (Linux Mint), поэтому для подключения к контейнеру необходимо использовать localhost + 5433.
+Проверка
+
+После сохранения разверните только что созданный сервер в левой панели → Databases → postgres → Schemas → public → Tables, вы должны увидеть таблицу users, созданную Liquibase.
+Если подключение не удаётся
+
+    Убедитесь, что контейнер всё ещё работает: docker ps --filter name=userapp_db
+
+    Убедитесь, что порт прослушивается: ss -tlnp | grep 5433
+
+    Обратите внимание: не заполняйте в качестве Host внутренний IP контейнера 172.x.x.x — pgAdmin на хост-машине не может напрямую обращаться к внутреннему сетевому адресу Docker.
+
+
+    //==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==
+
+
+
+    Потому что admin — это имя пользователя (роль), а postgres — это имя базы данных. Это две разные сущности в PostgreSQL, и в дереве pgAdmin они находятся на разных уровнях.
+    Разница между пользователем и базой данных
+    Понятие	Что это	Где в pgAdmin
+    Пользователь (роль)	Учётная запись для подключения	Отображается в поле Username при подключении; список ролей — в Login/Group Roles
+    База данных	Контейнер для таблиц, схем, данных	Databases → postgres
+
+    Когда вы запускали контейнер:
+    bash
+
+    docker run --name userapp_db --network host \
+      -e POSTGRES_USER=admin \
+      -e POSTGRES_PASSWORD=123qwe \
+      -d postgres:15
+
+        POSTGRES_USER=admin — создаёт пользователя admin (суперпользователя)
+
+        База данных по умолчанию всё равно называется postgres — вы не задавали POSTGRES_DB, поэтому образ создал БД с именем postgres
+
+    Именно поэтому в application.yml у вас:
+    yaml
+
+    url: jdbc:postgresql://localhost:5433/postgres
+
+    Здесь postgres — имя базы данных, а admin — пользователь, под которым вы подключаетесь.
+    Почему в pgAdmin вы видите postgres
+
+    В дереве pgAdmin:
+    text
+
+    Servers
+    └── userapp_db (ваше подключение)
+        └── Databases
+            └── postgres        ← база данных (единственная, созданная по умолчанию)
+                └── Schemas
+                    └── public
+                        └── Tables
+                            └── users   ← ваша таблица
+
+    admin в этом дереве не отображается как база данных, потому что это роль, а не БД. Роль admin видна в другом разделе — Login/Group Roles (на том же уровне, что и Databases).
+    Если хотите, чтобы база называлась admin
+
+    При создании контейнера нужно было указать POSTGRES_DB:
+    bash
+
+    docker run --name userapp_db --network host \
+      -e POSTGRES_USER=admin \
+      -e POSTGRES_PASSWORD=123qwe \
+      -e POSTGRES_DB=admin \
+      -d postgres:15
+
+    Тогда база данных называлась бы admin, и в application.yml было бы:
+    yaml
+
+    url: jdbc:postgresql://localhost:5433/admin
+
+    Но сейчас у вас БД postgres — это нормально и работает. В application.yml уже указан postgres в URL, Liquibase применил миграции именно к ней.
+    Резюме
+    Что	Значение
+    Пользователь (роль)	admin
+    База данных	postgres (по умолчанию)
+    Хост:порт	localhost:5433
+    Таблица users	В БД postgres, схема public
+
+    В pgAdmin вы подключаетесь как пользователь admin к базе postgres — это корректно и соответствует вашей конфигурации.
+
+
+    ==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//==//
+
+
+    Выполните ./gradlew clean build

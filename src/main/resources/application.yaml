@@ -1,3 +1,42 @@
+#spring:
+#  application:
+#    name: test
+#    datasource:
+#      password: ${DATABASE_PASSWORD:123qwe}
+#      username: ${DATABASE_USERNAME:admin}
+#      url: jdbc:postgresql://${DATABASE_URL:localhost:5432}/${DATABASE_NAME:postgres}
+#      hikari:
+#      maximum-pool-size: 10
+#      max-lifetime: 90000
+#      pool-name: auth-pool
+#      driver-class-name: org.postgresql.Driver
+#springdoc:
+#  swagger-ui:
+#    path: /swagger-ui.html
+
 spring:
   application:
     name: test
+  datasource:
+    url: jdbc:postgresql://${DATABASE_URL:localhost:5433}/${DATABASE_NAME:postgres}
+    username: ${DATABASE_USERNAME:admin}
+    password: ${DATABASE_PASSWORD:123qwe}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      max-lifetime: 90000
+      pool-name: auth-pool
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+#logging:
+#  level:
+#    liquibase: DEBUG
+
+logging:
+  level:
+   liquibase: TRACE
