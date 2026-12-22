@@ -33,10 +33,17 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics, prometheus, heapdump, threaddump
+
 #logging:
 #  level:
 #    liquibase: DEBUG
 
-logging:
-  level:
-   liquibase: TRACE
+#logging:
+#  level:
+#   liquibase: TRACE
+
